@@ -29,6 +29,7 @@ function chatAnswer(q){const t=q.toLowerCase();let best=null,bs=0;
 const PUBLIC_TOOLS=['match','routes','checklist'];
 const G=(k,d)=>{try{return JSON.parse(localStorage.getItem('gp_'+k))??d}catch(e){return d}};
 const GS=(k,v)=>localStorage.setItem('gp_'+k,JSON.stringify(v));
+const PINREQ=(typeof REQUIRE_PIN==='undefined')?true:!!REQUIRE_PIN;
 const wantOwner=new URLSearchParams(location.search).get('owner')==='1';
 let isOwner=false;
 const waNum=()=>apiOn?cfg.wa:G('wa','916362791270');
@@ -52,7 +53,7 @@ function render(){
  if(isOwner){tabs.splice(2,0,['records','Records ('+recs.length+')']);tabs.push(['report','Report'],['answers','Assistant answers'],['settings','Settings'])}
  if(!tabs.find(t=>t[0]===tab))tab='assistant';
  app.style.setProperty('--c',P.color);
- const bar=isOwner?`<div class="note" style="background:#e7f5ff">Owner view${apiOn?' (shared data)':' (this browser only)'}. <a href="product.html?p=${id}">Customer view</a> | <a href="#" id="lo">Log out</a></div>`:`<div style="text-align:right;font-size:12px"><a href="product.html?p=${id}&owner=1">Owner login</a></div>`;
+ const bar=isOwner?`<div class="note" style="background:#e7f5ff">Owner view${apiOn?' (shared data)':' (this browser only)'}. <a href="product.html?p=${id}">Customer view</a> | <a href="#" id="lo">Log out</a></div>`:`<div style="text-align:right"><a class="btn" id="olog" href="product.html?p=${id}&owner=1" style="display:inline-block;padding:6px 12px;border:1px solid var(--c);border-radius:8px;font-size:13px;text-decoration:none">Owner login</a></div>`;
  app.innerHTML=`<div style="--c:${P.color}">${bar}<h1 style="margin-bottom:2px">${P.icon} ${P.name}</h1><div style="color:#556">${P.aud}</div><p>${P.intro}</p>
  <div class="tabs">${tabs.map(([k,l])=>`<button data-t="${k}" class="${tab===k?'on':''}">${esc(l)}</button>`).join('')}</div><div id="body"></div>
  <div class="note">Demo with sample data. The assistant uses a fixed knowledge list, not a live AI model, and hands unknown questions to a person. Important decisions stay with people.</div></div>`;
@@ -167,8 +168,8 @@ const TOOLS={
 
 (async()=>{
  if(apiOn){try{const x=await api('pub');if(!x.ok)throw 0;srvKb=x.kb||[];cfg=Object.assign(cfg,x.cfg||{});
-   if(wantOwner&&sessionStorage.getItem('gp_pin')){try{await loadOwner();isOwner=true}catch(e){sessionStorage.removeItem('gp_pin')}}}
+   if(wantOwner&&(sessionStorage.getItem('gp_pin')||!PINREQ)){try{await loadOwner();isOwner=true}catch(e){sessionStorage.removeItem('gp_pin')}}}
   catch(e){apiOn=false;recs=load('recs',[]);log=load('log',[]);app.insertAdjacentHTML('beforebegin','<div class="note">Shared server not reachable, working in this browser only.</div>')}}
- else if(wantOwner&&sessionStorage.getItem('gp_owner')==='1')isOwner=true;
+ else if(wantOwner&&(sessionStorage.getItem('gp_owner')==='1'||!PINREQ))isOwner=true;
  render();
 })();
