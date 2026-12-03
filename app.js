@@ -1,6 +1,6 @@
 const id=new URLSearchParams(location.search).get('p')||'stay';
 const P=PRODUCTS[id];const app=document.getElementById('app');
-const OWNER_WA='916362791270';
+
 if(!P){app.innerHTML='<p>Unknown product. <a href="./">Back</a></p>';throw 0}
 document.title=P.name+' - GrowthPilot AI demo';
 const K=s=>'gp_'+id+'_'+s;
@@ -15,19 +15,52 @@ function score(r){let s=0;const b=+r.budget||0,v=+r.volume||0;if(b>=1000000||v>=
  if(['This week'].includes(r.urgent)||r.visit)s+=30;else if(r.urgent==='This month')s+=15;
  if(['Distributor','Dealer','Buy'].includes(r.type))s+=20;if(/^\d{10}$/.test(r.phone||''))s+=10;return Math.min(s,100)}
 function chatAnswer(q){const t=q.toLowerCase();let best=null,bs=0;
- P.kb.forEach(e=>{const s=e.k.filter(k=>t.includes(k)).length;if(s>bs){bs=s;best=e}});
+ load('kb',[]).concat(P.kb).forEach(e=>{const s=e.k.filter(k=>t.includes(k)).length;if(s>bs){bs=s;best=e}});
  return best&&bs>0?{a:best.a,ok:true}:{a:"I am not sure about that, so I have passed your question to our team. They will reply. You can also leave your phone number in the Enquiry tab.",ok:false}}
+const PUBLIC_TOOLS=['match','routes','checklist'];
+const G=(k,d)=>{try{return JSON.parse(localStorage.getItem('gp_'+k))??d}catch(e){return d}};
+const GS=(k,v)=>localStorage.setItem('gp_'+k,JSON.stringify(v));
+const wantOwner=new URLSearchParams(location.search).get('owner')==='1';
+let isOwner=sessionStorage.getItem('gp_owner')==='1'&&wantOwner;
+const waNum=()=>G('wa','916362791270');
+async function sha(t){const d=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('gp:'+t));return [...new Uint8Array(d)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+function pinGate(){
+ const has=!!G('pin',null);app.style.setProperty('--c',P.color);
+ app.innerHTML=`<div class="panel" style="max-width:380px;margin:30px auto"><h2>${P.icon} Owner login</h2><p>${has?'Enter your owner PIN.':'First time: set an owner PIN (6 or more digits). Keep it private.'}</p>
+ <input id="pin" type="password" inputmode="numeric" placeholder="PIN" autocomplete="off">${has?'':'<input id="pin2" type="password" inputmode="numeric" placeholder="Repeat PIN" style="margin-top:8px">'}<p><button class="btn" id="go">${has?'Sign in':'Set PIN'}</button> <a class="btn alt" href="product.html?p=${id}">Customer view</a></p><div id="pm" class="warn"></div>
+ <div class="note">Demo security: the PIN is checked in this browser only. Real separate owner access across devices needs the shared backend (next step).</div></div>`;
+ document.getElementById('go').onclick=async()=>{const p=pin.value,m=document.getElementById('pm');
+  if(has){if(await sha(p)===G('pin')){sessionStorage.setItem('gp_owner','1');isOwner=true;tab='records';render()}else m.textContent='Wrong PIN.'}
+  else{if(!/^\d{6,}$/.test(p))return m.textContent='Use 6 or more digits.';if(p!==pin2.value)return m.textContent='PINs do not match.';GS('pin',await sha(p));sessionStorage.setItem('gp_owner','1');isOwner=true;tab='records';render()}}}
 function render(){
- const tabs=[['assistant','Assistant'],['form','Enquiry'],['records','Records ('+recs.length+')']];
- (P.tools||[]).forEach((t,i)=>tabs.push(['tool'+i,t.title]));tabs.push(['report','Report']);
+ if(wantOwner&&!isOwner)return pinGate();
+ const tabs=[['assistant','Assistant'],['form','Enquiry']];
+ (P.tools||[]).forEach((t,i)=>{if(PUBLIC_TOOLS.includes(t.t)||isOwner)tabs.push(['tool'+i,t.title+(isOwner&&!PUBLIC_TOOLS.includes(t.t)?' (owner)':'')])});
+ if(isOwner){tabs.splice(2,0,['records','Records ('+recs.length+')']);tabs.push(['report','Report'],['answers','Assistant answers'],['settings','Settings'])}
+ if(!tabs.find(t=>t[0]===tab))tab='assistant';
  app.style.setProperty('--c',P.color);
- app.innerHTML=`<div style="--c:${P.color}"><h1 style="margin-bottom:2px">${P.icon} ${P.name}</h1><div style="color:#556">${P.aud}</div><p>${P.intro}</p>
+ const bar=isOwner?`<div class="note" style="background:#e7f5ff">Owner view. <a href="product.html?p=${id}">Customer view</a> | <a href="#" id="lo">Log out</a></div>`:`<div style="text-align:right;font-size:12px"><a href="product.html?p=${id}&owner=1">Owner login</a></div>`;
+ app.innerHTML=`<div style="--c:${P.color}">${bar}<h1 style="margin-bottom:2px">${P.icon} ${P.name}</h1><div style="color:#556">${P.aud}</div><p>${P.intro}</p>
  <div class="tabs">${tabs.map(([k,l])=>`<button data-t="${k}" class="${tab===k?'on':''}">${esc(l)}</button>`).join('')}</div><div id="body"></div>
  <div class="note">Demo with sample data. The assistant uses a fixed knowledge list, not a live AI model, and hands unknown questions to a person. Important decisions stay with people.</div></div>`;
+ const lo=document.getElementById('lo');if(lo)lo.onclick=e=>{e.preventDefault();sessionStorage.removeItem('gp_owner');location.href='product.html?p='+id};
  app.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;render()});
  const body=document.getElementById('body');
- if(tab==='assistant')assistant(body);else if(tab==='form')formTab(body);else if(tab==='records')records(body);
- else if(tab==='report')report(body);else if(tab.startsWith('tool')){const t=P.tools[+tab.slice(4)];TOOLS[t.t](body,t,+tab.slice(4))}}
+ if(tab==='assistant')assistant(body);else if(tab==='form')formTab(body);else if(tab==='records'&&isOwner)records(body);
+ else if(tab==='report'&&isOwner)report(body);else if(tab==='answers'&&isOwner)answers(body);else if(tab==='settings'&&isOwner)settings(body);
+ else if(tab.startsWith('tool')){const t=P.tools[+tab.slice(4)];TOOLS[t.t](body,t,+tab.slice(4))}}
+function answers(b){const kb=load('kb',[]);
+ b.innerHTML=`<div class="panel"><h3>Assistant answers</h3><p class="note">Add your own answers. If a customer's question contains any of the keywords, the assistant gives your answer first.</p>
+ <div class="row"><div><label>Keywords (comma separated)</label><input id="ak" placeholder="parking, car"></div><div><label>Answer</label><input id="aa" placeholder="Parking is free for guests."></div></div><p><button class="btn" id="ad">Add answer</button></p>
+ <table><tr><th>Keywords</th><th>Answer</th><th></th></tr>${kb.map((e,i)=>`<tr><td>${esc(e.k.join(', '))}</td><td>${esc(e.a)}</td><td><button class="btn alt sm" data-x="${i}">✕</button></td></tr>`).join('')||'<tr><td colspan=3>No custom answers yet.</td></tr>'}</table>
+ <p class="note">Built-in answers: ${P.kb.map(e=>esc(e.k[0])).join(', ')}</p></div>`;
+ document.getElementById('ad').onclick=()=>{const k=ak.value.toLowerCase().split(',').map(x=>x.trim()).filter(Boolean),a=aa.value.trim();if(!k.length||!a)return;kb.push({k,a});save('kb',kb);answers(b)};
+ b.querySelectorAll('[data-x]').forEach(x=>x.onclick=()=>{kb.splice(+x.dataset.x,1);save('kb',kb);answers(b)})}
+function settings(b){
+ b.innerHTML=`<div class="panel"><h3>Settings</h3><label>WhatsApp number that receives enquiries (with country code, digits only)</label><input id="sw" value="${esc(waNum())}"><p><button class="btn" id="ss">Save</button></p>
+ <h4>Change owner PIN</h4><div class="row"><input id="p1" type="password" inputmode="numeric" placeholder="New PIN (6+ digits)"><input id="p2" type="password" inputmode="numeric" placeholder="Repeat"></div><p><button class="btn alt" id="sp">Change PIN</button></p><div id="sm"></div></div>`;
+ document.getElementById('ss').onclick=()=>{const v=sw.value.replace(/\D/g,'');if(v.length<10)return sm.innerHTML='<p class="warn">Enter a valid number.</p>';GS('wa',v);sm.innerHTML='<p class="ok">Saved.</p>'};
+ document.getElementById('sp').onclick=async()=>{if(!/^\d{6,}$/.test(p1.value)||p1.value!==p2.value)return sm.innerHTML='<p class="warn">PINs must match and be 6+ digits.</p>';GS('pin',await sha(p1.value));sm.innerHTML='<p class="ok">PIN changed.</p>'}}
 let chat=[];
 function assistant(b){
  if(!chat.length)chat=[{u:0,t:'Hello! I am the '+P.name+' assistant. Ask me a question.'}];
@@ -45,7 +78,7 @@ function formTab(b){const f=P.form;
  const get=()=>{const r={};b.querySelectorAll('[data-k]').forEach(i=>r[i.dataset.k]=i.value.trim());return r};
  const valid=r=>/^\d{10}$/.test(r.phone)&&r.name;
  const upd=()=>{const r=get();const ok=valid(r);document.getElementById('sv').disabled=!ok;const w=document.getElementById('wa');
-  w.style.opacity=ok?1:.5;w.href=ok?'https://wa.me/'+OWNER_WA+'?text='+encodeURIComponent(P.name+' enquiry\n'+f.fields.map(([k,l])=>l+': '+(r[k]||'-')).join('\n')):'#'};
+  w.style.opacity=ok?1:.5;w.href=ok?'https://wa.me/'+waNum()+'?text='+encodeURIComponent(P.name+' enquiry\n'+f.fields.map(([k,l])=>l+': '+(r[k]||'-')).join('\n')):'#'};
  b.querySelectorAll('[data-k]').forEach(i=>{i.oninput=upd;i.onchange=upd});upd();
  document.getElementById('sv').onclick=()=>{const r=get();if(!valid(r))return;addRec(r);document.getElementById('msg').innerHTML='<p class="ok">Saved. A person will follow up. See the Records tab.</p>';b.querySelectorAll('input').forEach(i=>i.value='');upd()}}
 function records(b){
