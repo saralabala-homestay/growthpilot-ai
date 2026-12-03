@@ -5,6 +5,6 @@
 <div class="note">These are demos with sample data. Data you enter stays in your own browser only. The assistant answers from a fixed knowledge list and passes anything it does not know to a person. Government, transport, payment and booking decisions always need human approval and authorized systems.</div></div>
 <footer><div class="wrap">GrowthPilot AI, West Bengal, India. Phone / WhatsApp +91 63627 91270. Email rakeshdxyz@gmail.com. <a href="?owner=1">Owner login</a></div></footer>
 <script src="data.js"></script><script>
-const own=new URLSearchParams(location.search).get('owner')==='1';document.getElementById('g').innerHTML=Object.entries(PRODUCTS).map(([id,p])=>`<a class="card" style="--c:${p.color}" href="product.html?p=${id}${own?'&owner=1':''}"><div class="ic">${p.icon}</div><h3>${p.name}</h3><small>${p.aud}</small><p>${p.intro}</p></a>`).join('');
+const own=new URLSearchParams(location.search).get('owner')==='1';document.getElementById('g').innerHTML=Object.entries(PRODUCTS).map(([id,p])=>`<a class="card" style="--c:${p.color}" href="${id==='transit'?'bus.html':'product.html?p='+id}${id==='transit'?(own?'?owner=1':''):(own?'&owner=1':'')}"><div class="ic">${p.icon}</div><h3>${p.name}</h3><small>${p.aud}</small><p>${p.intro}</p></a>`).join('');
 document.getElementById('wa').href='https://wa.me/916362791270?text='+encodeURIComponent('Hi, I saw the GrowthPilot AI demos and would like to talk.');
 </script></body></html>
