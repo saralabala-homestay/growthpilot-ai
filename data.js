@@ -39,7 +39,7 @@ const STOCK_SUPPLY=[
  {name:"Barcode Labels",qty:300,min:400,supplier:"LabelPro"}];
 
 const PRODUCTS={
-food:{pay:true,name:"FoodPilot AI",aud:"Restaurants & food businesses",color:"#d9480f",icon:"🍽",
+food:{pay:true,name:"FoodAI",aud:"Restaurants & food businesses",color:"#d9480f",icon:"🍽",
  intro:"Answers menu and timing questions, captures table and order enquiries, collects feedback.",
  kb:[{k:["open","timing","hours","time"],a:"We are open 11 AM to 10:30 PM every day. Last order at 10 PM."},
  {k:["veg","vegetarian"],a:"Yes, we have many vegetarian dishes. Use the Menu tool to filter by Veg."},
