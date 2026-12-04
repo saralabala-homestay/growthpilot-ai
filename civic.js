@@ -36,7 +36,7 @@ const saved=()=>{try{return JSON.parse(localStorage.getItem('gp_cv')||'null')}ca
 function langBar(){$('#lg').innerHTML=[['en','EN'],['bn','বাং'],['hi','हिं']].map(([k,l])=>`<button class="chip ${S.lang===k?'on':''}" data-l="${k}" style="margin-left:4px">${l}</button>`).join('');$('#lg').querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{S.lang=b.dataset.l;localStorage.setItem('gp_cvl',S.lang);S.chat=[];langBar();render()})}
 async function init(){
  $('#app').innerHTML='<p>Loading...</p>';
- try{const r=await api('cv_boot');if(!r.ok)throw 0;S.b=r;$('#rn').textContent=r.cfg.name}catch(e){$('#app').innerHTML='<div class="panel">Could not reach the server. Please try again in a minute.</div>';return}
+ try{const r=await api('cv_boot');if(!r.ok)throw 0;S.b=r;r.services=r.cfg.services;r.faqs=r.cfg.faqs;$('#rn').textContent=r.cfg.name}catch(e){$('#app').innerHTML='<div class="panel">Could not reach the server. Please try again in a minute.</div>';return}
  if(WANT_OWNER&&(!PINREQ||sessionStorage.getItem('gp_pin'))){const r=await api('cv_dump');if(r.ok){S.owner=true;S.d=r}}
  if(WANT_OWNER&&!S.owner)return pinGate();
  if(S.owner){await loadScript('civico.js?v=1');return ownerInit()}
