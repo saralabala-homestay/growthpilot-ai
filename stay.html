@@ -1,0 +1,37 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>StayPilot AI - Room booking demo</title><link rel="stylesheet" href="style.css">
+<style>
+:root{--c:#0b7285}
+.top2{background:#0b1f3a;color:#fff;padding:12px 0}.top2 .wrap{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.hero2{background:linear-gradient(135deg,#0b7285,#0a5566);color:#fff;padding:16px 0}.hero2 h1{margin:0;font-size:22px}.hero2 p{margin:4px 0 0;opacity:.95;font-size:14px}
+.row2{display:flex;gap:8px;flex-wrap:wrap;align-items:end}.row2>div{flex:1;min-width:120px}
+label{font-size:12px;color:#5c6578;display:block;margin-bottom:2px}
+input,select,textarea{width:100%;padding:8px;border:1px solid #ced4da;border-radius:8px;font-size:15px;background:#fff;font-family:inherit}
+.chip{border:0;background:#e9ecef;border-radius:16px;padding:6px 12px;font-size:13px;margin:3px 3px 0 0;cursor:pointer}.chip.on{background:var(--c);color:#fff}
+.dish{display:flex;justify-content:space-between;gap:10px;align-items:center;border-bottom:1px solid #eee;padding:10px 0}
+.dish b{font-size:15px}.muted{color:#5c6578;font-size:12px}.veg,.nv{display:inline-block;width:12px;height:12px;border:1.5px solid #2b8a3e;border-radius:2px;position:relative;vertical-align:middle;margin-right:5px}
+.veg:after,.nv:after{content:'';position:absolute;left:2px;top:2px;width:5px;height:5px;border-radius:50%;background:#2b8a3e}.nv{border-color:#c92a2a}.nv:after{background:#c92a2a}
+.step{display:flex;align-items:center;border:1px solid var(--c);border-radius:8px;overflow:hidden}.step button{border:0;background:#fff4e6;color:var(--c);font-size:18px;width:34px;height:34px;cursor:pointer}.step span{min-width:28px;text-align:center;font-weight:700}
+.add{border:1px solid var(--c);background:#fff;color:var(--c);border-radius:8px;padding:7px 18px;font-weight:700;cursor:pointer}
+.cartbar{position:fixed;left:0;right:0;bottom:0;background:var(--c);color:#fff;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;z-index:9;box-shadow:0 -2px 8px #0003}.cartbar button{background:#fff;color:var(--c);border:0;border-radius:8px;padding:8px 16px;font-weight:700;cursor:pointer}
+.stepper{display:flex;gap:4px;margin:10px 0}.stepper div{flex:1;text-align:center;font-size:12px;padding:8px 2px;border-radius:8px;background:#e9ecef;color:#868e96}.stepper div.on{background:var(--c);color:#fff;font-weight:700}.stepper div.done{background:#2b8a3e;color:#fff}
+.chat{height:280px}.m{max-width:92%;padding:7px 10px;border-radius:12px;margin:5px 0;background:#fff;font-size:14px;white-space:pre-wrap}.m.u{margin-left:auto;background:#ffe8cc}
+.chips button{border:0;background:#e9ecef;border-radius:14px;padding:5px 10px;font-size:12px;margin:3px 3px 0 0;cursor:pointer}
+table.t{width:100%;border-collapse:collapse;font-size:13px}table.t th,table.t td{border-bottom:1px solid #e9ecef;padding:6px;text-align:left;vertical-align:top}
+table.t input,table.t select{padding:4px;font-size:13px}
+.free{color:#2b8a3e;font-weight:600}.few{color:#e67700;font-weight:600}.full{color:#c92a2a;font-weight:600}
+.ok{color:#2b8a3e}.warn{color:#c92a2a}.note{background:#fff9db;border-radius:8px;padding:8px;font-size:12px;margin:8px 0}
+.kcols{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px}.kcol{background:#f1f3f5;border-radius:10px;padding:8px}.kcol h4{margin:2px 0 6px}
+.tk{background:#fff;border-left:6px solid #868e96;border-radius:8px;padding:8px;margin:6px 0;font-size:13px}.tk.new{border-color:#c92a2a}.tk.cooking{border-color:#e67700}.tk.ready{border-color:#2b8a3e}.tk .tm{float:right;font-weight:700}
+.grp{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.btn.red{background:#c92a2a}.btn.grn{background:#2b8a3e}
+.ord{border:1px solid #e9ecef;border-radius:10px;padding:10px;margin:8px 0;background:#fff}
+.tbl{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}.tc{border:2px solid #dde;border-radius:10px;padding:10px;background:#fff}.tc.busy{border-color:#e67700;background:#fff4e6}
+.low{background:#fff3bf}.out{background:#ffe3e3}
+.bar{height:10px;background:#e9ecef;border-radius:6px;overflow:hidden}.bar i{display:block;height:100%;background:#d9480f}
+.sp{padding-bottom:70px}
+@media print{.noprint{display:none!important}}
+.cal{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px}.cd{border:1px solid #dde;border-radius:8px;padding:6px 2px;text-align:center;font-size:12px;background:#fff;cursor:pointer}.cd b{display:block;font-size:15px}.cd.f0{background:#ffe3e3}.cd.f1{background:#fff3bf}.cd.ok{background:#d3f9d8}.room{border:1px solid #e9ecef;border-radius:12px;padding:12px;margin:10px 0;background:#fff}.am{display:inline-block;background:#e3fafc;color:#0b7285;border-radius:10px;padding:1px 8px;font-size:12px;margin:2px 2px 0 0}.gr{overflow-x:auto}table.g{border-collapse:collapse;font-size:11px;min-width:100%}table.g td,table.g th{border:1px solid #dee2e6;padding:3px;text-align:center;min-width:46px;height:30px}table.g td.b{background:#74c0fc;cursor:pointer}table.g td.k{background:#adb5bd}table.g td.i{background:#8ce99a}table.g th.rn{text-align:left;min-width:110px;background:#f1f3f5;position:sticky;left:0}</style></head><body>
+<header class="top2 noprint"><div class="wrap"><a class="brand" href="./">GROWTH<span>PILOT</span> AI</a><span id="who"></span><a href="./" style="color:#fff;font-size:13px">All products</a></div></header>
+<div class="hero2 noprint"><div class="wrap"><h1>🛏️ StayPilot AI - <span id="rn">Demo Homestay</span></h1><p>Pick your dates, see which rooms are free, book in a minute, track your booking, and ask for food or housekeeping. The assistant answers from live room data.</p></div></div>
+<div class="wrap sp" id="app"></div>
+<footer><div class="wrap noprint">Demo app with sample rooms and rates. Bookings go to the shared owner view. Contact: +91 63627 91270, rakeshdxyz@gmail.com</div></footer>
+<script src="config.js"></script><script src="stay.js"></script></body></html>
