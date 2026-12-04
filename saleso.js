@@ -1,0 +1,73 @@
+/* SalesPilot owner side */
+const OT=[['pipe','Pipeline'],['fu','Follow-ups'],['calls','Calls'],['new','New lead'],['rep','Report'],['set','Settings']];
+let OPOLL=null;
+async function refresh(){const r=await api('sl_dump');if(r.ok)S.d=r}
+async function call(a,x){const r=await api(a,x);if(!r.ok)alert(r.error||'Failed');await refresh();return r}
+const ST=['New','Qualified','Quoted','Won','Lost'];
+const repN=id=>(S.d.cfg.reps.find(r=>r.id===id)||{n:id}).n;
+function ownerInit(){
+ $('#who').innerHTML='<span style="font-size:13px">Owner view | <a href="sales.html" style="color:#fff">Customer view</a> | <a href="#" id="lo" style="color:#fff">Log out</a></span>';
+ $('#lo').onclick=e=>{e.preventDefault();sessionStorage.removeItem('gp_pin');location.href='sales.html'};
+ $('#app').onclick=onClick;ownerRender();
+}
+function ownerRender(){
+ clearInterval(OPOLL);
+ $('#app').innerHTML=tabsHTML(OT,S.otab)+'<div id="v"></div>';
+ $('#app').querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{S.otab=b.dataset.k;S.open=null;ownerRender()});
+ ({pipe:pipeV,fu:fuV,calls:callsV,new:newV,rep:repV,set:setV})[S.otab]($('#v'));
+ if(['pipe','fu'].includes(S.otab))OPOLL=setInterval(async()=>{if(S.open||(document.activeElement&&document.activeElement.matches('input,textarea,select')))return;await refresh();({pipe:pipeV,fu:fuV})[S.otab]($('#v'))},15000);
+}
+async function onClick(e){
+ const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,ref=b.dataset.ref;
+ if(a==='open'){S.open=S.open===ref?null:ref;ownerRender()}
+ else if(a==='st'){let reason='';if(b.dataset.s==='Lost'){reason=prompt('Why was it lost?','No budget');if(reason===null)return}await call('sl_ostatus',{ref,status:b.dataset.s,reason});ownerRender()}
+ else if(a==='note'){const t=$('#nt').value;if(!t)return;await call('sl_note',{ref,text:t});ownerRender()}
+ else if(a==='fu'){await call('sl_follow',{ref,date:$('#fd').value,note:$('#fn').value});ownerRender()}
+ else if(a==='as'){await call('sl_assign',{ref,rep:$('#rp').value});ownerRender()}
+ else if(a==='qm'){const items=[...document.querySelectorAll('[data-qq]')].map(i=>({id:i.dataset.qq,q:+i.value})).filter(x=>x.q>0);const r=await call('sl_quotemake',{ref,items,valid:$('#qv').value,note:$('#qn').value});if(r.ok)ownerRender()}
+ else if(a==='qp'){const l=S.d.ls.find(x=>x.ref===ref);printHTML(quoteHTML(l,S.d.cfg))}
+}
+const gcol=g=>g==='Hot'?'#c92a2a':g==='Warm'?'#e67700':'#868e96';
+function lCard(l){const due=l.follow&&l.follow<=S.d.today&&['New','Qualified','Quoted'].includes(l.status);return `<div class="ord" style="border-left:6px solid ${gcol(l.grade)}"><b>${esc(l.company)}</b> <span class="tag" style="background:${gcol(l.grade)};color:#fff">${l.grade} ${l.score}</span> <span class="tag">${esc(l.status)}</span><br>${esc(l.name)} ${esc(l.phone)} | ${esc(l.type)}${l.city?' | '+esc(l.city):''}<br><span class="muted">${esc(l.ref)} | vol ${l.volume} | budget ${inr(l.budget)} | needs: ${esc(l.urgent)} | rep ${esc(repN(l.rep))}</span>${l.follow?`<br><span class="${due?'warn':'muted'}">${due?'⏰ ':''}Follow up ${fmtD(l.follow)}</span>`:''}${l.call?`<br>📞 ${fmtD(l.call.d)}, ${fmtT(l.call.t)}`:''}${l.quote?`<br>Quote ${inr(l.quote.total)} (${esc(l.quote.status)})`:''}<div class="grp"><button class="btn sm" data-a="open" data-ref="${l.ref}">${S.open===l.ref?'Close':'Open'}</button></div>${S.open===l.ref?detail(l):''}</div>`}
+function detail(l){const P=S.d.cfg.prods.filter(p=>p.on),pre={};(l.quote?l.quote.lines:[]).forEach(i=>pre[i.id]=i.q);(l.interest||[]).forEach(id=>{if(!pre[id])pre[id]=Math.max(1,Math.round((l.volume||1)/Math.max(1,(l.interest||[]).length)))});
+ return `<div style="margin-top:8px;padding-top:8px;border-top:1px solid #dee2e6"><p><b>Requirement:</b> ${esc(l.need||'-')}</p><div class="grp">${ST.map(s=>`<button class="btn sm ${l.status===s?'':'alt'}" data-a="st" data-ref="${l.ref}" data-s="${s}">${s}</button>`).join('')}</div>
+ <div class="row2" style="margin-top:8px"><div><label>Assigned to</label><select id="rp">${S.d.cfg.reps.map(r=>`<option value="${r.id}" ${r.id===l.rep?'selected':''}>${esc(r.n)}</option>`).join('')}</select></div><div style="flex:0"><button class="btn sm" data-a="as" data-ref="${l.ref}">Assign</button></div><div><label>Next follow-up</label><input id="fd" type="date" value="${l.follow||''}"></div><div><label>Note</label><input id="fn"></div><div style="flex:0"><button class="btn sm" data-a="fu" data-ref="${l.ref}">Set</button></div></div>
+ <div class="note"><b>Quotation</b>${l.quote?` (${esc(l.quote.no)}, ${esc(l.quote.status)}) <button class="btn sm alt" data-a="qp" data-ref="${l.ref}">Print</button>`:''}<br>${P.map(p=>`<div class="dish"><div>${p.em} ${esc(p.n)} <span class="muted">${inr(p.price)}/${esc(p.unit)}</span></div><input type="number" min="0" data-qq="${p.id}" style="width:90px" placeholder="Qty" value="${pre[p.id]||''}"></div>`).join('')}<div class="row2"><div><label>Valid until</label><input id="qv" type="date" value="${addDays(S.d.today,15)}"></div><div><label>Note on quote</label><input id="qn" value="${esc(l.quote?l.quote.note:'')}"></div><div style="flex:0"><button class="btn sm grn" data-a="qm" data-ref="${l.ref}">${l.quote?'Replace and send':'Create and send'}</button></div></div><p class="muted">Bulk discounts are applied automatically from the price slabs.</p></div>
+ <div class="row2"><div><input id="nt" placeholder="Add a note (call outcome, next step)"></div><div style="flex:0"><button class="btn sm" data-a="note" data-ref="${l.ref}">Add note</button></div></div>${(l.notes||[]).slice().reverse().map(n=>`<div class="muted">${new Date(n.at).toLocaleString('en-IN',{timeZone:'Asia/Kolkata',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}: ${esc(n.t)}</div>`).join('')}</div>`}
+/* ---------- pipeline ---------- */
+function pipeV(v){
+ S.gf=S.gf||'';const L=S.d.ls.filter(l=>!S.gf||l.grade===S.gf);const act=S.d.ls.filter(l=>['New','Qualified','Quoted'].includes(l.status));
+ const val=S.d.ls.filter(l=>l.quote&&l.status==='Quoted').reduce((a,l)=>a+l.quote.total,0);
+ v.innerHTML=`<div class="panel"><b>${act.length}</b> active | ${S.d.ls.filter(l=>l.status==='New').length} new | <span class="warn">${act.filter(l=>l.follow&&l.follow<=S.d.today).length} follow-up due</span> | Open quotes <b>${inr(val)}</b><div class="chips" style="margin-top:6px">${[['','All'],['Hot','🔥 Hot'],['Warm','Warm'],['Cold','Cold']].map(([k,l])=>`<button class="chip ${S.gf===k?'on':''}" data-g="${k}">${l}</button>`).join('')}</div></div><div class="kcols">${ST.map(s=>{const c=L.filter(l=>l.status===s).sort((a,b)=>b.score-a.score);return `<div class="kcol"><h4>${s} (${c.length})</h4>${c.map(lCard).join('')||'<div class="muted">-</div>'}</div>`}).join('')}</div>`;
+ v.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{S.gf=b.dataset.g;pipeV(v)});
+}
+function fuV(v){
+ const T=S.d.today,A=S.d.ls.filter(l=>['New','Qualified','Quoted'].includes(l.status)&&l.follow).sort((a,b)=>a.follow<b.follow?-1:1);
+ const due=A.filter(l=>l.follow<=T),up=A.filter(l=>l.follow>T);
+ v.innerHTML=`<div class="panel"><h3>Due today or overdue (${due.length})</h3>${due.map(lCard).join('')||'<span class="ok">Nothing due. All caught up.</span>'}</div><div class="panel"><h3>Coming up (${up.length})</h3>${up.map(lCard).join('')||'<span class="muted">None</span>'}</div>`;
+}
+function callsV(v){
+ const T=S.d.today,C=S.d.ls.filter(l=>l.call&&l.status!=='Lost'&&l.call.d>=T).sort((a,b)=>(a.call.d+a.call.t)<(b.call.d+b.call.t)?-1:1),days=[...new Set(C.map(l=>l.call.d))];
+ v.innerHTML=days.map(d=>`<div class="panel"><h3>${fmtD(d)}${d===T?' (today)':''}</h3>${C.filter(l=>l.call.d===d).map(l=>`<div class="dish"><div><b>${fmtT(l.call.t)}</b> ${esc(l.company)} | ${esc(l.name)} ${esc(l.phone)}<br><span class="muted">rep ${esc(repN(l.rep))} | ${esc(l.status)}</span></div><a class="btn sm" href="tel:${esc(l.phone)}">Call</a></div>`).join('')}</div>`).join('')||'<div class="panel">No calls booked.</div>';
+}
+function newV(v){
+ const P=S.d.cfg.prods;
+ v.innerHTML=`<div class="panel"><h3>Add a lead (phone, walk-in, event)</h3><div class="row2"><div><label>Name</label><input id="nm"></div><div><label>Mobile</label><input id="ph" inputmode="numeric" maxlength="10"></div><div><label>Company</label><input id="co"></div><div><label>City</label><input id="ct"></div></div><div class="row2"><div><label>Type</label><select id="ty"><option>Direct customer</option><option>Dealer</option><option>Distributor</option></select></div><div><label>Monthly volume</label><input id="vo" type="number"></div><div><label>Budget ₹</label><input id="bu" type="number"></div><div><label>Needed within</label><select id="ur"><option>This week</option><option selected>This month</option><option>Later</option></select></div></div><label>Requirement</label><input id="nd"><p><button class="btn" id="go">Add lead</button> <span id="msg" class="warn"></span></p><p class="muted">Score and routing are automatic: type, volume, budget and urgency give Hot, Warm or Cold, and the lead goes to the rep with fewest open leads for that type.</p></div>`;
+ $('#go').onclick=async()=>{const r=await api('sl_oadd',{name:$('#nm').value,phone:$('#ph').value,company:$('#co').value,city:$('#ct').value,type:$('#ty').value,volume:$('#vo').value,budget:$('#bu').value,urgent:$('#ur').value,need:$('#nd').value});if(!r.ok){$('#msg').textContent=r.error;return}await refresh();S.otab='pipe';S.open=r.rec.ref;ownerRender()};
+}
+function repV(v){
+ const T=S.d.today;S.rr=S.rr||{from:addDays(T,-30),to:T};
+ v.innerHTML=`<div class="panel"><div class="row2"><div><label>Leads from</label><input id="f" type="date" value="${S.rr.from}"></div><div><label>to</label><input id="t" type="date" value="${S.rr.to}"></div><div style="flex:0"><button class="btn" id="go">Show</button></div></div></div><div id="out"></div>`;
+ const day=l=>new Date(new Date(l.at).getTime()+19800000).toISOString().slice(0,10);
+ const show=()=>{S.rr={from:$('#f').value,to:$('#t').value};const f=S.rr.from,t=S.rr.to,A=S.d.ls.filter(l=>day(l)>=f&&day(l)<=t),won=A.filter(l=>l.status==='Won'),lost=A.filter(l=>l.status==='Lost'),wv=won.reduce((a,l)=>a+(l.quote?l.quote.total:0),0),pv=A.filter(l=>l.status==='Quoted').reduce((a,l)=>a+(l.quote?l.quote.total:0),0);
+  const cl=won.length+lost.length;
+  $('#out').innerHTML=`<div class="panel"><h3>${fmtD(f)} to ${fmtD(t)}</h3><p><b>${A.length}</b> leads | Hot ${A.filter(l=>l.grade==='Hot').length} | Warm ${A.filter(l=>l.grade==='Warm').length} | Cold ${A.filter(l=>l.grade==='Cold').length}<br>Won <b>${won.length}</b> (${inr(wv)}) | Lost ${lost.length} | Win rate <b>${cl?Math.round(won.length/cl*100):0}%</b> | Open quote value ${inr(pv)}</p></div><div class="panel"><h3>Funnel</h3>${ST.map(s=>{const n=A.filter(l=>l.status===s).length;return `<div>${s}: <b>${n}</b><div class="bar"><i style="width:${A.length?Math.round(n/A.length*100):0}%"></i></div></div>`}).join('')}</div><div class="panel"><h3>By rep</h3>${S.d.cfg.reps.map(r=>{const x=A.filter(l=>l.rep===r.id);return `<div>${esc(r.n)}: <b>${x.length}</b> leads | won ${x.filter(l=>l.status==='Won').length} | active ${x.filter(l=>['New','Qualified','Quoted'].includes(l.status)).length}</div>`}).join('')}<p><button class="btn sm" id="csv">Download CSV</button></p></div>`;
+  $('#csv').onclick=()=>{const rows=[['Lead','Date','Company','Contact','Phone','Type','City','Volume','Budget','Grade','Score','Status','Rep','Quote total']].concat(A.map(l=>[l.ref,day(l),l.company,l.name,l.phone,l.type,l.city,l.volume,l.budget,l.grade,l.score,l.status,repN(l.rep),l.quote?l.quote.total:'']));const csv=rows.map(r=>r.map(c=>'"'+String(c==null?'':c).replace(/"/g,'""')+'"').join(',')).join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download=`leads-${f}-to-${t}.csv`;a.click()}};
+ $('#go').onclick=show;show();
+}
+function setV(v){
+ const c=S.d.cfg,DN=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],L=JSON.parse(JSON.stringify(c.prods));
+ v.innerHTML=`<div class="panel"><h3>Company settings</h3><div class="row2"><div><label>Name</label><input id="n" value="${esc(c.name)}"></div><div><label>Phone (with 91)</label><input id="p" value="${esc(c.phone)}"></div><div><label>Call days ahead</label><input id="h" type="number" value="${c.horizon}"></div></div><label>Call slots (one per line, 24 hour)</label><textarea id="sl" rows="3">${esc(c.slots.join('\n'))}</textarea><label>No calls on</label><div>${DN.map((d,i)=>`<label style="display:inline-block;margin-right:10px"><input type="checkbox" class="of" value="${i}" style="width:auto" ${(c.off||[]).includes(i)?'checked':''}> ${d}</label>`).join('')}</div><p class="muted">Calls per slot = number of reps (${c.reps.length}).</p><label>Quote terms</label><textarea id="tm" rows="3">${esc(c.terms)}</textarea><h3>Products and price slabs</h3><p class="muted">Slabs: one per line as <b>minimum quantity:discount %</b>, like 50:5</p><div id="pl">${L.map((p,i)=>`<div class="ord" data-i="${i}"><div class="row2"><div><label>Name</label><input data-f="n" value="${esc(p.n)}"></div><div><label>Unit</label><input data-f="unit" value="${esc(p.unit)}"></div><div><label>Price ₹</label><input data-f="price" type="number" value="${p.price}"></div><div><label>Icon</label><input data-f="em" value="${esc(p.em)}" style="width:60px"></div></div><label>Slabs</label><textarea data-f="slabs" rows="3">${(p.slabs||[]).map(x=>x.min+':'+x.disc).join('\n')}</textarea><label style="display:inline"><input data-f="on" type="checkbox" style="width:auto" ${p.on?'checked':''}> Show to customers</label></div>`).join('')}</div><p><button class="btn" id="sv">Save</button> <span id="msg"></span></p></div><div class="panel"><h3>Clear demo data</h3><button class="btn sm red" id="cl">Clear all leads</button></div>`;
+ $('#sv').onclick=async()=>{document.querySelectorAll('#pl .ord').forEach(o=>{const p=L[+o.dataset.i];o.querySelectorAll('[data-f]').forEach(i=>{const f=i.dataset.f,val=i.value;if(f==='on')p.on=i.checked?1:0;else if(f==='price')p.price=Number(val)||0;else if(f==='slabs')p.slabs=val.split('\n').map(s=>s.trim()).filter(Boolean).map(s=>{const [m,d]=s.split(':');return {min:Number(m)||1,disc:Number(d)||0}});else p[f]=val})});const r=await call('sl_setcfg',{cfg:{name:$('#n').value,phone:$('#p').value,horizon:$('#h').value,slots:$('#sl').value.split('\n'),off:[...document.querySelectorAll('.of:checked')].map(x=>+x.value),terms:$('#tm').value,prods:L}});$('#msg').className=r.ok?'ok':'warn';$('#msg').textContent=r.ok?'Saved':''};
+ $('#cl').onclick=async()=>{if(confirm('Clear all leads? This cannot be undone.')){await call('sl_clear',{});setV(v)}};
+}
